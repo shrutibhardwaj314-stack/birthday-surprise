@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Happy Birthday!</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: Georgia, serif;
+    background: linear-gradient(135deg, #1f1b2e, #3a2a4d);
+    min-height: 100vh;
+    color: #f5e9f2;
+    text-align: center;
+    padding: 24px 14px;
+  }
+  h1 { font-size: 1.8rem; margin-bottom: 8px; }
+  .sub { margin-bottom: 20px; font-size: 1.05rem; opacity: 0.9; }
+  .grid {
+    display: grid; grid-template-columns: repeat(2, 1fr);
+    gap: 14px; max-width: 520px; margin: 0 auto;
+  }
+  .box {
+    position: relative; aspect-ratio: 1; border-radius: 16px;
+    background: #f5e9f2; color: #3a2a4d; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    padding: 10px; font-size: 1.05rem; line-height: 1.4;
+  }
+  .box img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .cover {
+    position: absolute; inset: 0; background: #e0508a; color: white;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.1rem; cursor: pointer; transition: opacity 0.6s, transform 0.6s;
+    padding: 10px; z-index: 2;
+  }
+  .cover.gone { opacity: 0; transform: scale(1.3); pointer-events: none; }
+  .box canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; z-index: 2; }
+  .shake { animation: shake 0.4s; }
+  @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+  #photonote { display: none; font-size: 0.9rem; padding: 10px; }
+
+  #modal {
+    position: fixed; inset: 0; background: rgba(20,14,30,0.96);
+    display: none; align-items: flex-start; justify-content: center; padding: 24px 20px;
+    overflow-y: auto; z-index: 10;
+  }
+  #modal.show { display: flex; }
+  #modal .inner { max-width: 480px; text-align: left; margin: auto; }
+  #modal p { margin-bottom: 14px; font-size: 1.1rem; line-height: 1.55; }
+  #modal button {
+    background: #e0508a; color: white; border: none; padding: 12px 24px;
+    border-radius: 30px; font-size: 1rem; font-family: inherit; cursor: pointer; margin: 8px 0 24px;
+  }
+  .readbtn {
+    margin-top: 18px; background: #e0508a; color: white; border: none;
+    padding: 12px 24px; border-radius: 30px; font-size: 1rem;
+    font-family: inherit; cursor: pointer; display: none;
+  }
+</style>
+</head>
+<body>
+
+<h1 id="title">Happy Birthday</h1>
+<p class="sub">Four boxes. Scratch one, tap the others.</p>
+
+<div class="grid">
+
+  <!-- BOX 1: scratch card with the message -->
+  <div class="box" id="box1">
+    <span>Open your message</span>
+    <canvas id="scratch"></canvas>
+  </div>
+
+  <!-- BOX 2: break to see the photo -->
+  <div class="box" id="box2">
+    <span id="photonote">Photo not found. Check the file name.</span>
+    <img id="photo" alt="us">
+    <div class="cover" onclick="breakBox(this)">Tap to break me</div>
+  </div>
+
+  <!-- BOX 3: a sweet line -->
+  <div class="box" id="box3">
+    <span id="sweet"></span>
+    <div class="cover" onclick="breakBox(this)">Tap to break me</div>
+  </div>
+
+  <!-- BOX 4: joke box -->
+  <div class="box" id="box4">
+    <span id="joke"></span>
+    <div class="cover" onclick="jokeBox(this)">Tap to break me</div>
+  </div>
+
+</div>
+
+<button class="readbtn" id="readbtn" onclick="openModal()">Read my full message</button>
+
+<div id="modal">
+  <div class="inner">
+    <div id="msg"></div>
+    <button onclick="closeModal()">Close</button>
+  </div>
+</div>
+
+<script>
+  // ===== CHANGE ME if you want =====
+  const HIS_NAME = "Ved";
+  const SWEET_LINE = "You are my favourite person to do nothing with.";
+  const JOKE_LINE = "Oops, this box only has a hug. Come collect it in person.";
+  const MESSAGE = [
+    "Dear Ved,",
+    "As you already know if there is one thing I am really good at its my writing and articulation. So I will try to make most out of it. I know you don’t like reading so I will try to make it as short as possible. Happiest birthday to you. I wish you great sex, lots of money and less bullshit in your life. Please always keep that pretty smile of yours.  I love you so much. I could have used the sentence “I like you so much” but the word “like” could never do justice to the feelings I have for you. I don’t know what will happen tomorrow, where will our stories lead us to. I even don’t know how long love persists and so. I don’t know the philosophy of it, but in this moment when I am breathing and existing I just know I love you so much Ved Patel and nothing less. I love you, I love your existence around me. Life seems a bit non serious with you, a little easy, a little less bothered.",
+    "And darling my love for you is my feeling towards you. You and I can have different ways of understanding or experiencing love, which is completely okay. I never want you to reciprocate out of obligation or guilt. I want those words and feelings to come from you, genuinely, whenever you feel ready. I say this because, three years ago, someone expressed their love for me, and I reciprocated out of guilt rather than genuine feelings. I don't want you to make the same mistake I once did. I want it to be real, not forced.",
+    "Happy birthday once again.",
+    "Love, Shruti"
+  ];
+  // The page tries these photo names in order
+  const PHOTO_NAMES = [
+    "photo1.jpg", "photo1.jpeg", "photo1.png", "photo1.JPG", "photo1.JPEG", "photo1.PNG",
+    "photo1.jpg.jpg", "photo1.jpeg.jpg", "photo1.png.png", "photo1.jpg.jpeg",
+    "photo1.webp", "photo1"
+  ];
+  // =================================
+
+  document.getElementById("title").textContent = "Happy Birthday, " + HIS_NAME + " 🎉";
+  document.getElementById("sweet").textContent = SWEET_LINE;
+  document.getElementById("joke").textContent = JOKE_LINE;
+
+  const msgBox = document.getElementById("msg");
+  MESSAGE.forEach(t => {
+    const p = document.createElement("p");
+    p.textContent = t;
+    msgBox.appendChild(p);
+  });
+
+  function openModal() { document.getElementById("modal").classList.add("show"); }
+  function closeModal() { document.getElementById("modal").classList.remove("show"); }
+
+  // photo loader: tries each name until one works
+  const photo = document.getElementById("photo");
+  let photoTry = 0;
+  photo.onerror = function () {
+    photoTry++;
+    if (photoTry < PHOTO_NAMES.length) {
+      photo.src = PHOTO_NAMES[photoTry];
+    } else {
+      photo.style.display = "none";
+      document.getElementById("photonote").style.display = "block";
+    }
+  };
+  photo.src = PHOTO_NAMES[0];
+
+  function breakBox(cover) { cover.classList.add("gone"); }
+  function jokeBox(cover) {
+    cover.parentElement.classList.add("shake");
+    cover.classList.add("gone");
+  }
+
+  // scratch card
+  const canvas = document.getElementById("scratch");
+  const ctx = canvas.getContext("2d");
+  let drawing = false, revealed = false;
+
+  function setupScratch() {
+    const r = canvas.parentElement.getBoundingClientRect();
+    canvas.width = r.width;
+    canvas.height = r.height;
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "#c9a0dc";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 18px Georgia";
+    ctx.textAlign = "center";
+    ctx.fillText("Scratch me", canvas.width / 2, canvas.height / 2);
+    ctx.globalCompositeOperation = "destination-out";
+  }
+  setupScratch();
+
+  function pos(e) {
+    const r = canvas.getBoundingClientRect();
+    const t = e.touches ? e.touches[0] : e;
+    return { x: t.clientX - r.left, y: t.clientY - r.top };
+  }
+  function scratchAt(e) {
+    if (!drawing) return;
+    e.preventDefault();
+    const p = pos(e);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 22, 0, Math.PI * 2);
+    ctx.fill();
+    checkReveal();
+  }
+  function checkReveal() {
+    if (revealed) return;
+    const d = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    let clear = 0;
+    for (let i = 3; i < d.length; i += 16) { if (d[i] === 0) clear++; }
+    if (clear / (d.length / 16) > 0.45) {
+      revealed = true;
+      canvas.style.transition = "opacity 0.6s";
+      canvas.style.opacity = 0;
+      canvas.style.pointerEvents = "none";
+      document.querySelector("#box1 span").textContent = "Your message is ready ❤️";
+      document.getElementById("readbtn").style.display = "inline-block";
+    }
+  }
+  canvas.addEventListener("mousedown", e => { drawing = true; scratchAt(e); });
+  canvas.addEventListener("mousemove", scratchAt);
+  window.addEventListener("mouseup", () => drawing = false);
+  canvas.addEventListener("touchstart", e => { drawing = true; scratchAt(e); }, { passive: false });
+  canvas.addEventListener("touchmove", scratchAt, { passive: false });
+  canvas.addEventListener("touchend", () => drawing = false);
+</script>
+</body>
+</html>
